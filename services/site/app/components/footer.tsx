@@ -44,7 +44,7 @@ function ContactSection() {
 				<FooterLink name="Email Kent" href="/contact" />
 				<FooterLink name="Call Kent" href="/calls" />
 				<FooterLink name="Office hours" href="/office-hours" />
-				<FooterLink name="Sponsorships" href="/sponsorship" />
+				<FooterLink name="Partnerships" href="/partnership" />
 			</ul>
 		</div>
 	)
