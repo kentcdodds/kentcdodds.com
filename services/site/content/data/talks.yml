@@ -38,14 +38,57 @@
     - A blast-radius checklist: flags with an owner, a metric, and a removal condition, health checks after deploy, and tested restores
     - The loops that keep it going: bug reports, user feedback, friction, and nightly cleanup
 
+- title: 'Invisible Software'
+  resources:
+    - '[slides](https://invisible-software-slides.kentcdodds.com/)'
+  deliveries:
+    - event: '[AI Coding Summit NYC](https://aicodingsummit.com/nyc/)'
+      date: 2026-11-16
+  tags:
+    - ai
+    - agent
+  description: >-
+    We're going from millions of software engineers building software to
+    billions of people building software. Are you ready for the Invisible
+    Software revolution?
+
+
+    This is a vision of the future talk. It's about where software is headed
+    and what that means for everyone who builds it.
+
+
+    Code isn't going away. Apps aren't either. What's changing is who asks for
+    them. People will stop looking for an app that almost fits their problem.
+    They'll describe the problem to their agent, and the agent will quietly
+    build the software that solves it: a small app, a scheduled job, a utility
+    that lives for one task or for years. The person never sees the code, and
+    doesn't care to.
+
+
+    That shift moves software creation from millions of developers to billions
+    of people, and the volume of software written by agents grows by orders of
+    magnitude. It's invisible software: real code running in production,
+    treated as an implementation detail.
+
+
+    In this talk, I'll lay out that vision and show the early signs of it
+    working today, with live examples of agents building and running software
+    on demand for non-developers. Then I'll dig into what has to be true for
+    that future to arrive at scale. Where does that code live? Who can use it,
+    and with whose credentials? How do you share it across a team, keep agents
+    from overreaching, and let a human approve what matters?
+
+
+    You'll leave with a clear picture of where software is going, the
+    platforms, permissions and primitives it will need, and what your job
+    becomes when your users stop asking for apps.
+
 - title: 'I Built Your Personal Software Ecosystem'
   deliveries:
     - event: '[AgentConf 2026](https://agent.sh/)'
       date: 2026-09-17
     - event: '[Cloudflare Connect](https://www.cloudflare.com/connect/)'
       date: 2026-10-21
-    - event: '[AI Coding Summit NYC](https://aicodingsummit.com/nyc/)'
-      date: 2026-11-16
   tags:
     - cloudflare
     - ai
