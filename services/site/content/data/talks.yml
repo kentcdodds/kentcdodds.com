@@ -44,6 +44,7 @@
   deliveries:
     - event: '[AI Coding Summit NYC](https://aicodingsummit.com/nyc/)'
       date: 2026-11-16
+      recording: https://gitnation.com/contents/i-built-your-personal-software-ecosystem
   tags:
     - ai
     - agent
