@@ -112,6 +112,23 @@ test('drops the Fathom tracking pixel error with a Sentry SDK frame', () => {
 	)
 })
 
+test.each([
+	['Proxy.<anonymous>', true],
+	['handlePageview', false],
+])('classifies a monitoring bundle frame with function %s', (fn, drop) => {
+	const exception = createFathomPixelCleanupException()
+	exception.stacktrace.frames.unshift({
+		filename: 'https://kentcdodds.com/assets/monitoring.client-WofqKXz_.js',
+		function: fn,
+		lineno: 1,
+		colno: 120,
+		in_app: true,
+	})
+	expect(shouldDropSentryEvent({ exception: { values: [exception] } })).toBe(
+		drop,
+	)
+})
+
 test('keeps the Fathom tracking pixel error when a first-party frame is present', () => {
 	const exception = createFathomPixelCleanupException()
 	exception.stacktrace.frames.unshift({

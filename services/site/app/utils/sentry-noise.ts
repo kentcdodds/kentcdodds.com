@@ -1418,16 +1418,20 @@ function isUserscriptFrame(frame: SentryStackFrame): boolean {
  * Sentry SDK / instrumentation frames — including production Vite bundles
  * where sourcemaps have not yet restored `@sentry/` paths (beforeSend).
  */
-function isSentryWrapperFrame(frame: SentryStackFrame): boolean {
-	const fn = frame.function ?? ''
-	if (SENTRY_WRAPPER_FUNCTION_NAME.test(fn)) return true
+function isSentryWrapperFrame(
+	frame: SentryStackFrame,
+	{ requireSdkAttribution = false } = {},
+): boolean {
+	const hasWrapperName = SENTRY_WRAPPER_FUNCTION_NAME.test(frame.function ?? '')
+	if (!requireSdkAttribution && hasWrapperName) return true
 
 	const candidates = framePathCandidates(frame)
 	if (candidates.length === 0) return false
 	return candidates.every(
 		(value) =>
 			SENTRY_SDK_STACK_FILENAME.test(value) ||
-			SENTRY_CLIENT_BUNDLE_FILENAME.test(value),
+			(SENTRY_CLIENT_BUNDLE_FILENAME.test(value) &&
+				(!requireSdkAttribution || hasWrapperName)),
 	)
 }
 
@@ -1531,12 +1535,11 @@ function isFathomPixelCleanupNoise(event: SentryEventLike): boolean {
 	return (
 		frames.some((frame) => frame.filename === fathomUrl) &&
 		frames.every((frame) => {
+			if (isSentryWrapperFrame(frame, { requireSdkAttribution: true })) {
+				return true
+			}
 			const paths = framePathCandidates(frame)
-			return (
-				paths.length > 0 &&
-				(paths.every((path) => path === fathomUrl) ||
-					paths.every((path) => SENTRY_SDK_STACK_FILENAME.test(path)))
-			)
+			return paths.length > 0 && paths.every((path) => path === fathomUrl)
 		})
 	)
 }
