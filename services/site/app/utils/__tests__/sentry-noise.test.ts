@@ -69,6 +69,64 @@ function matchesDenyUrl(url: string) {
 	return SENTRY_DENY_URLS.some((pattern) => pattern.test(url))
 }
 
+function createFathomPixelCleanupException() {
+	return {
+		type: 'TypeError',
+		value: "Cannot read properties of null (reading 'removeChild')",
+		mechanism: {
+			type: 'auto.browser.browserapierrors.addEventListener',
+			handled: false,
+		},
+		stacktrace: {
+			frames: [
+				{
+					filename: 'https://cdn.usefathom.com/script.js',
+					function: 'HTMLImageElement.<anonymous>',
+					lineno: 1,
+					colno: 5030,
+					in_app: true,
+				},
+			],
+		},
+	}
+}
+
+test('drops the Fathom detached tracking pixel error', () => {
+	const exception = createFathomPixelCleanupException()
+	expect(shouldDropSentryEvent({ exception: { values: [exception] } })).toBe(
+		true,
+	)
+})
+
+test('drops the Fathom tracking pixel error with a Sentry SDK frame', () => {
+	const exception = createFathomPixelCleanupException()
+	exception.stacktrace.frames.unshift({
+		filename: '/node_modules/@sentry/browser/build/helpers.js',
+		function: 'sentryWrapped',
+		lineno: 10,
+		colno: 2,
+		in_app: true,
+	})
+	expect(shouldDropSentryEvent({ exception: { values: [exception] } })).toBe(
+		true,
+	)
+})
+
+test('keeps the Fathom tracking pixel error when a first-party frame is present', () => {
+	const exception = createFathomPixelCleanupException()
+	exception.stacktrace.frames.unshift({
+		filename: 'https://kentcdodds.com/assets/entry.client-AbCd1234.js',
+		function: 'handlePageview',
+		lineno: 10,
+		colno: 2,
+		in_app: true,
+	})
+	expect(shouldDropSentryEvent({ exception: { values: [exception] } })).toBe(
+		false,
+	)
+	expect(matchesDenyUrl('https://cdn.usefathom.com/script.js')).toBe(false)
+})
+
 test('filters Outlook SafeLinks Non-Error rejection (KCD-1K)', () => {
 	expect(
 		matchesIgnoreError(

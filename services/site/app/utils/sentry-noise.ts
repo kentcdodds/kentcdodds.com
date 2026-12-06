@@ -1515,6 +1515,32 @@ export function isInjectedUserscriptNoise(
 	return isUserscriptOnlyErrorStack(hint.originalException)
 }
 
+function isFathomPixelCleanupNoise(event: SentryEventLike): boolean {
+	const values = event.exception?.values ?? []
+	const [exception] = values
+	if (
+		values.length !== 1 ||
+		exception?.type !== 'TypeError' ||
+		exception.value !== "Cannot read properties of null (reading 'removeChild')"
+	) {
+		return false
+	}
+
+	const fathomUrl = 'https://cdn.usefathom.com/script.js'
+	const frames = exception.stacktrace?.frames ?? []
+	return (
+		frames.some((frame) => frame.filename === fathomUrl) &&
+		frames.every((frame) => {
+			const paths = framePathCandidates(frame)
+			return (
+				paths.length > 0 &&
+				(paths.every((path) => path === fathomUrl) ||
+					paths.every((path) => SENTRY_SDK_STACK_FILENAME.test(path)))
+			)
+		})
+	)
+}
+
 /**
  * React Router production `sanitizeError` replaces thrown Errors with
  * `new Error("Unexpected Server Error")` and clears `stack` before they reach
@@ -1611,6 +1637,7 @@ export function shouldDropSentryEvent(
 	if (isInjectedReaderSelfFetchError(event)) return true
 	if (isObscuraHeadlessBrowserNoise(event)) return true
 	if (isInjectedUserscriptNoise(event, hint)) return true
+	if (isFathomPixelCleanupNoise(event)) return true
 	if (isDegradedUiPerformanceEvent(event)) return true
 	if (isCloudflareEdgeRouteErrorEvent(event)) return true
 	if (isReactRouterEdgeHttpStatusError(event, hint)) return true
