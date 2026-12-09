@@ -117,6 +117,9 @@ test.each([
 	['handlePageview', false],
 ])('classifies a monitoring bundle frame with function %s', (fn, drop) => {
 	const exception = createFathomPixelCleanupException()
+	// Without the addEventListener mechanism, unmapped bundle frames need an
+	// explicit Sentry wrapper name.
+	exception.mechanism.type = 'auto.browser.global_handlers.onerror'
 	exception.stacktrace.frames.unshift({
 		filename: 'https://kentcdodds.com/assets/monitoring.client-WofqKXz_.js',
 		function: fn,
@@ -131,6 +134,7 @@ test.each([
 
 test('keeps the Fathom tracking pixel error when a first-party frame is present', () => {
 	const exception = createFathomPixelCleanupException()
+	exception.mechanism.type = 'auto.browser.global_handlers.onerror'
 	exception.stacktrace.frames.unshift({
 		filename: 'https://kentcdodds.com/assets/entry.client-AbCd1234.js',
 		function: 'handlePageview',
@@ -142,6 +146,64 @@ test('keeps the Fathom tracking pixel error when a first-party frame is present'
 		false,
 	)
 	expect(matchesDenyUrl('https://cdn.usefathom.com/script.js')).toBe(false)
+})
+
+function createProductionFathomPixelCleanupEvent() {
+	const exception = createFathomPixelCleanupException()
+	// Real KCD-10Y shape at beforeSend time (before sourcemaps): Sentry's
+	// `sentryWrapped` listener wrapper is a minified same-origin vendor chunk.
+	exception.stacktrace.frames.unshift({
+		filename: 'https://kentcdodds.com/assets/vendor-XyZ12345.js',
+		function: 'HTMLImageElement.n',
+		lineno: 1,
+		colno: 4321,
+		in_app: true,
+	})
+	return {
+		request: {
+			url: 'https://kentcdodds.com/blog/the-testing-trophy-and-testing-classifications',
+		},
+		exception: { values: [exception] },
+	}
+}
+
+test('drops the Fathom tracking pixel error with an unmapped Sentry wrapper bundle frame (KCD-10Y)', () => {
+	expect(shouldDropSentryEvent(createProductionFathomPixelCleanupEvent())).toBe(
+		true,
+	)
+})
+
+test('keeps the Fathom-shaped error when the throwing frame is not Fathom', () => {
+	const event = createProductionFathomPixelCleanupEvent()
+	const frames = event.exception.values[0]!.stacktrace.frames
+	frames.reverse()
+	expect(shouldDropSentryEvent(event)).toBe(false)
+})
+
+test('keeps the Fathom-shaped error without the addEventListener mechanism', () => {
+	const event = createProductionFathomPixelCleanupEvent()
+	event.exception.values[0]!.mechanism.type =
+		'auto.browser.global_handlers.onerror'
+	expect(shouldDropSentryEvent(event)).toBe(false)
+})
+
+test('keeps the Fathom-shaped error with more than one bundle frame', () => {
+	const event = createProductionFathomPixelCleanupEvent()
+	event.exception.values[0]!.stacktrace.frames.unshift({
+		filename: 'https://kentcdodds.com/assets/entry.client-AbCd1234.js',
+		function: 'handlePageview',
+		lineno: 10,
+		colno: 2,
+		in_app: true,
+	})
+	expect(shouldDropSentryEvent(event)).toBe(false)
+})
+
+test('keeps the Fathom-shaped error with a cross-origin bundle frame', () => {
+	const event = createProductionFathomPixelCleanupEvent()
+	event.exception.values[0]!.stacktrace.frames[0]!.filename =
+		'https://evil.example/assets/vendor-XyZ12345.js'
+	expect(shouldDropSentryEvent(event)).toBe(false)
 })
 
 test('filters Outlook SafeLinks Non-Error rejection (KCD-1K)', () => {
