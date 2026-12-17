@@ -175,6 +175,7 @@
       date: 2026-11-02
     - event: '[React Summit US](https://reactsummit.us/)'
       date: 2026-11-17
+      recording: https://www.youtube.com/watch?v=jhd_Fdo71o8&list=PLV5CVI1eNcJgNqzNwcs4UKrlJdhfDjshf
   tags:
     - ai
     - product engineering
