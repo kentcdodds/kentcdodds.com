@@ -154,6 +154,7 @@ type SentryStackFrame = {
 type SentryExceptionValue = {
 	type?: string | null
 	value?: string | null
+	mechanism?: { type?: string | null; handled?: boolean | null } | null
 	stacktrace?: {
 		frames?: Array<SentryStackFrame> | null
 	} | null
@@ -1530,16 +1531,66 @@ function isFathomPixelCleanupNoise(event: SentryEventLike): boolean {
 		return false
 	}
 
-	const fathomUrl = 'https://cdn.usefathom.com/script.js'
 	const frames = exception.stacktrace?.frames ?? []
+	// Sentry orders frames outermost → innermost; the throwing frame must be
+	// Fathom's own CDN script (its pixel `load`/`error` cleanup handler).
+	const innermost = frames[frames.length - 1]
+	if (!innermost || !isFathomScriptFrame(innermost)) return false
+
+	const isAddEventListenerWrapped =
+		exception.mechanism?.type === FATHOM_PIXEL_LISTENER_MECHANISM
+	let unmappedWrapperFrames = 0
+	return frames.every((frame) => {
+		if (isFathomScriptFrame(frame)) return true
+		if (isSentryWrapperFrame(frame, { requireSdkAttribution: true })) {
+			return true
+		}
+		// beforeSend runs before sourcemaps: Sentry's `sentryWrapped` listener
+		// wrapper is a minified same-origin `/assets/*.js` frame with a minified
+		// function name (KCD-10Y). Allow exactly one such frame, and only when
+		// Sentry attributes the error to its addEventListener instrumentation.
+		if (
+			isAddEventListenerWrapped &&
+			unmappedWrapperFrames === 0 &&
+			isSameOriginAssetBundleFrame(frame, event.request?.url)
+		) {
+			unmappedWrapperFrames += 1
+			return true
+		}
+		return false
+	})
+}
+
+const FATHOM_SCRIPT_URL = 'https://cdn.usefathom.com/script.js'
+const FATHOM_PIXEL_LISTENER_MECHANISM =
+	'auto.browser.browserapierrors.addEventListener'
+const ASSET_BUNDLE_URL =
+	/^https?:\/\/([^/]+)\/assets\/[^/?#]+\.m?js(?:[?#].*)?$/i
+
+function isFathomScriptFrame(frame: SentryStackFrame): boolean {
+	const paths = framePathCandidates(frame)
+	return paths.length > 0 && paths.every((path) => path === FATHOM_SCRIPT_URL)
+}
+
+function isSameOriginAssetBundleFrame(
+	frame: SentryStackFrame,
+	requestUrl: string | null | undefined,
+): boolean {
+	let pageHost: string | null = null
+	if (requestUrl) {
+		try {
+			pageHost = new URL(requestUrl).host
+		} catch {
+			pageHost = null
+		}
+	}
+	const paths = framePathCandidates(frame)
 	return (
-		frames.some((frame) => frame.filename === fathomUrl) &&
-		frames.every((frame) => {
-			if (isSentryWrapperFrame(frame, { requireSdkAttribution: true })) {
-				return true
-			}
-			const paths = framePathCandidates(frame)
-			return paths.length > 0 && paths.every((path) => path === fathomUrl)
+		paths.length > 0 &&
+		paths.every((path) => {
+			const match = ASSET_BUNDLE_URL.exec(path)
+			if (!match) return false
+			return pageHost === null || match[1] === pageHost
 		})
 	)
 }
