@@ -21,6 +21,19 @@ jobs:
   verify:
     name: ✅ Site Gate
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    # GitHub also restricts nx-cloud-main to the main branch. Keep site-checks
+    # free of secrets so PRs and other refs can verify without cache write access.
+    environment:
+      name: &verification-environment >-
+        ${{ github.repository == 'kentcdodds/kentcdodds.com' &&
+        github.ref == 'refs/heads/main' && github.ref_protected &&
+        (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+        'nx-cloud-main' || 'site-checks' }}
+      deployment: false
+    env:
+      VERIFICATION_ENVIRONMENT: *verification-environment
     # Healthy gate is ~3.5m (verify ~2m). Bound the job so a stalled
     # lint/typecheck/test/build cannot sit in_progress for the 6h default.
     timeout-minutes: 25
@@ -58,8 +71,18 @@ jobs:
         run: npm run test:e2e:install --workspace kentcdodds.com
 
       - name: 🔬 Verify site
+        if: env.VERIFICATION_ENVIRONMENT != 'nx-cloud-main'
         timeout-minutes: 10
         run: npm run ci:verify --workspace=kentcdodds.com
+
+      - name: 🔬 Verify site on protected main
+        if: env.VERIFICATION_ENVIRONMENT == 'nx-cloud-main'
+        timeout-minutes: 10
+        env:
+          NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
+        run: |
+          : "${NX_CLOUD_ACCESS_TOKEN:?Missing NX_CLOUD_ACCESS_TOKEN in nx-cloud-main}"
+          npx nx run kentcdodds.com:ci:verify
 
   playwright:
     name: 🎭 Playwright

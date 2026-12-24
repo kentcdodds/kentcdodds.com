@@ -1,6 +1,13 @@
 {
   "name": "kentcdodds.com",
   "private": true,
+  "nx": {
+    "targets": {
+      "ci:verify": {
+        "cache": false
+      }
+    }
+  },
   "version": "1.0.0",
   "engines": {
     "node": "26",
@@ -44,7 +51,7 @@
     "test:browser:watch": "vitest --config vitest.browser.config.ts",
     "test:watch": "npm run test:backend:watch",
     "lint": "oxlint .",
-    "ci:verify": "run-s lint typecheck test build",
+    "ci:verify": "cross-env NX_CLOUD_ACCESS_TOKEN= run-s lint typecheck test build",
     "format": "prettier --write \"**/*.+(js|jsx|json|yml|yaml|css|less|scss|ts|tsx|md|gql|graphql|mdx|vue)\"",
     "typecheck": "react-router typegen && tsc -b .",
     "mdx:compile": "node other/mdx-artifacts/compile-mdx-artifacts.ts",

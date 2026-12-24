@@ -49,6 +49,11 @@ reference:
   build checks. Pre-push runs workspace tests.
 - CI workflows that install a single workspace use `npm ci --include-workspace-root`
   so the root Husky dependency is still available during `prepare`.
+- Keep `NX_CLOUD_ACCESS_TOKEN` in the `nx-cloud-main` GitHub environment, restricted
+  to the protected `main` branch. Only the Site Gate on pushes and manual runs
+  there uses it. Nx runs `ci:verify` uncached and the script clears the token
+  before starting the checks. PRs use npm directly in the secret-free
+  `site-checks` environment. Production builds run separately from source.
 - Cloudflare worker deploy workflows should use the workspace-installed
   Wrangler CLI (`npm exec wrangler -- ...`) instead of relying on
   `cloudflare/wrangler-action` or a runner-preinstalled Wrangler release, so CI
