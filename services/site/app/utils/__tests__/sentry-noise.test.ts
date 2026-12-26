@@ -3205,11 +3205,17 @@ test('filters broken fetch monkey-patch crashing React Router (KCD-ZY / KCD-ZX)'
 	).toBe(true)
 })
 
-function createEvalDaysRenderEvent({
-	value = "Cannot read properties of undefined (reading 'day')",
-	functions = ['eval', '#render', '#days'],
-	filename = '<anonymous>' as string | undefined,
-} = {}) {
+function createEvalDaysRenderEvent(
+	options: {
+		value?: string
+		functions?: Array<string>
+		filename?: string | undefined
+	} = {},
+) {
+	const value =
+		options.value ?? "Cannot read properties of undefined (reading 'day')"
+	const functions = options.functions ?? ['eval', '#render', '#days']
+	const filename = 'filename' in options ? options.filename : '<anonymous>'
 	return {
 		exception: {
 			values: [
@@ -3235,6 +3241,9 @@ test.each(['<anonymous>', undefined])(
 	'drops the evaluated #render / #days error with filename %s (KCD-112)',
 	(filename) => {
 		const event = createEvalDaysRenderEvent({ filename })
+		expect(event.exception.values[0]?.stacktrace.frames[0]?.filename).toBe(
+			filename,
+		)
 		expect(isInjectedEvalDaysRenderError(event)).toBe(true)
 		expect(shouldDropSentryEvent(event)).toBe(true)
 	},
