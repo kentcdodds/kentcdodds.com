@@ -19,6 +19,7 @@ import {
 	isHtmlDocumentScriptFilename,
 	isHtmlPageTranslated,
 	isInjectedBlobAddListenerError,
+	isInjectedEvalDaysRenderError,
 	isInjectedInputOnchangeLocationError,
 	isInjectedPostUserDataFetchError,
 	isInjectedReaderSelfFetchError,
@@ -3202,4 +3203,60 @@ test('filters broken fetch monkey-patch crashing React Router (KCD-ZY / KCD-ZX)'
 			breadcrumbs: injectedFetchInterceptorBreadcrumbs,
 		}),
 	).toBe(true)
+})
+
+function createEvalDaysRenderEvent({
+	value = "Cannot read properties of undefined (reading 'day')",
+	functions = ['eval', '#render', '#days'],
+	filename = '<anonymous>' as string | undefined,
+} = {}) {
+	return {
+		exception: {
+			values: [
+				{
+					type: 'TypeError',
+					value,
+					stacktrace: {
+						frames: functions.map((fn) => ({
+							filename,
+							function: fn,
+							lineno: 377,
+							colno: 30,
+							in_app: true,
+						})),
+					},
+				},
+			],
+		},
+	}
+}
+
+test.each(['<anonymous>', undefined])(
+	'drops the evaluated #render / #days error with filename %s (KCD-112)',
+	(filename) => {
+		const event = createEvalDaysRenderEvent({ filename })
+		expect(isInjectedEvalDaysRenderError(event)).toBe(true)
+		expect(shouldDropSentryEvent(event)).toBe(true)
+	},
+)
+
+test.each([
+	[
+		'a first-party bundle stack',
+		{ filename: 'https://kentcdodds.com/assets/calendar-abc123.js' },
+	],
+	['different functions', { functions: ['eval', '#render', '#months'] }],
+	[
+		'an extra frame',
+		{ functions: ['handleClick', 'eval', '#render', '#days'] },
+	],
+	['no frames', { functions: [] }],
+	[
+		'a different message',
+		{ value: "Cannot read properties of undefined (reading 'month')" },
+	],
+])('keeps a similar day error with %s', (_, overrides) => {
+	const event = createEvalDaysRenderEvent(overrides)
+	expect(isInjectedEvalDaysRenderError(event)).toBe(false)
+	expect(shouldDropSentryEvent(event)).toBe(false)
 })

@@ -1544,6 +1544,39 @@ function isFathomPixelCleanupNoise(event: SentryEventLike): boolean {
 	)
 }
 
+const EVAL_DAYS_STACK_FUNCTIONS = ['eval', '#render', '#days']
+
+/**
+ * Code evaluated into the page by a headless browser (KCD-112). Neither the
+ * site nor its third-party scripts define `#render` / `#days`, and the frames
+ * have no script URL. Require the exact message and whole stack; never ignore
+ * the message alone.
+ */
+export function isInjectedEvalDaysRenderError(event: SentryEventLike): boolean {
+	const values = event.exception?.values ?? []
+	const [exception] = values
+	if (
+		values.length !== 1 ||
+		exception?.type !== 'TypeError' ||
+		exception.value !== "Cannot read properties of undefined (reading 'day')"
+	) {
+		return false
+	}
+
+	const frames = exception.stacktrace?.frames ?? []
+	return (
+		frames.length === EVAL_DAYS_STACK_FUNCTIONS.length &&
+		frames.every(
+			(frame, index) =>
+				frame.function === EVAL_DAYS_STACK_FUNCTIONS[index] &&
+				framePathCandidates(frame).every(
+					(path) =>
+						isUnattributedStackFilename(path) || isAnonymousStackFilename(path),
+				),
+		)
+	)
+}
+
 /**
  * React Router production `sanitizeError` replaces thrown Errors with
  * `new Error("Unexpected Server Error")` and clears `stack` before they reach
@@ -1641,6 +1674,7 @@ export function shouldDropSentryEvent(
 	if (isObscuraHeadlessBrowserNoise(event)) return true
 	if (isInjectedUserscriptNoise(event, hint)) return true
 	if (isFathomPixelCleanupNoise(event)) return true
+	if (isInjectedEvalDaysRenderError(event)) return true
 	if (isDegradedUiPerformanceEvent(event)) return true
 	if (isCloudflareEdgeRouteErrorEvent(event)) return true
 	if (isReactRouterEdgeHttpStatusError(event, hint)) return true
