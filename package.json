@@ -60,7 +60,7 @@
     "fsevents@2.3.3": true,
     "fsevents@2.3.2": true,
     "msw@2.12.13": true,
-    "nx@22.6.0": true,
+    "nx@22.7.10": true,
     "sharp@0.34.5": true,
     "workerd@1.20260701.1": true
   }
