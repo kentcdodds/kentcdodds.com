@@ -61,6 +61,10 @@ const NAVIGATION_DESTINATIONS = {
 } as const satisfies Record<string, string>
 
 declare global {
+	interface Document {
+		modelContext?: ModelContextLike
+	}
+
 	interface Navigator {
 		modelContext?: ModelContextLike
 	}
@@ -80,7 +84,7 @@ export function installSiteWebMcpTools() {
 }
 
 function registerSiteWebMcpTools() {
-	const modelContext = navigator.modelContext
+	const modelContext = document.modelContext ?? navigator.modelContext
 	if (!modelContext) return () => {}
 
 	const tools = createSiteTools()
