@@ -36,7 +36,7 @@ type ModelContextLike = {
 	registerTool?: (
 		tool: ModelContextToolLike,
 		options?: { signal?: AbortSignal },
-	) => void | (() => void)
+	) => void | (() => void) | Promise<void>
 }
 
 const DEFAULT_SEARCH_RESULT_LIMIT = 5
@@ -61,6 +61,10 @@ const NAVIGATION_DESTINATIONS = {
 } as const satisfies Record<string, string>
 
 declare global {
+	interface Document {
+		modelContext?: ModelContextLike
+	}
+
 	interface Navigator {
 		modelContext?: ModelContextLike
 	}
@@ -80,7 +84,7 @@ export function installSiteWebMcpTools() {
 }
 
 function registerSiteWebMcpTools() {
-	const modelContext = navigator.modelContext
+	const modelContext = document.modelContext ?? navigator.modelContext
 	if (!modelContext) return () => {}
 
 	const tools = createSiteTools()
@@ -158,10 +162,20 @@ function tryRegisterTools(
 
 	try {
 		for (const tool of tools) {
-			const cleanup = modelContext.registerTool?.(tool, {
+			const result = modelContext.registerTool?.(tool, {
 				signal: abortController.signal,
 			})
-			if (typeof cleanup === 'function') cleanupCallbacks.push(cleanup)
+			if (typeof result === 'function') cleanupCallbacks.push(result)
+			// Chrome's registerTool returns a promise. It rejects when the signal aborts
+			// first (cleanup during a quick remount), which is expected; on any other
+			// failure, remove this install's tools rather than leave a partial set.
+			if (result instanceof Promise) {
+				result.catch((error: unknown) => {
+					if (abortController.signal.aborted) return
+					console.warn('WebMCP registerTool registration failed', error)
+					abortController.abort()
+				})
+			}
 		}
 		return cleanupCallbacks
 	} catch (error) {
